@@ -337,6 +337,8 @@ uniform sampler2D uSceneTex;
 uniform sampler2D uAccumTex;
 uniform float uSpeedNorm;
 uniform float uNitrousActive;
+uniform float uShockwavePulse;
+uniform float uNitroMode; // 0=off, 1=yellow, 2=blue, 3=red, 4=shockwave
 uniform float uExposure;
 uniform float uDofStrength;
 uniform float uLongExposureMix;
@@ -359,22 +361,23 @@ void main() {
   vec2 dir = vUv - center;
   float dist = length(dir);
 
-  // Speed radial motion blur + nitrous chromatic aberration
-  float blurAmt = uSpeedNorm * 0.012 * smoothstep(0.14, 0.72, dist);
-  float caAmt = (uNitrousActive * 0.0085 + uSpeedNorm * 0.002) * dist;
+  // Asphalt Speed Radial Motion Blur + Shockwave Chromatic Warp
+  float shockBoost = uNitroMode > 3.5 ? 1.0 : 0.0;
+  float blurAmt = (uSpeedNorm * 0.016 + shockBoost * 0.018 + uShockwavePulse * 0.024) * smoothstep(0.10, 0.72, dist);
+  float caAmt = (uNitrousActive * 0.008 + shockBoost * 0.014 + uShockwavePulse * 0.022 + uSpeedNorm * 0.0025) * dist;
 
   vec3 accum = vec3(0.0);
   if (blurAmt > 0.0004 || uDofStrength > 0.01) {
     float coc = uDofStrength * smoothstep(0.12, 0.65, abs(vUv.y - 0.52));
-    for (int i = 0; i < 5; i++) {
-      float t = (float(i) - 2.0) * 0.5;
+    for (int i = 0; i < 6; i++) {
+      float t = (float(i) - 2.5) * 0.45;
       vec2 offset = dir * (blurAmt * t) + vec2(coc * 0.006 * t, coc * 0.004 * sin(float(i)));
       float r = texture(uSceneTex, clamp(vUv - offset + dir * caAmt, 0.001, 0.999)).r;
       float g = texture(uSceneTex, clamp(vUv - offset, 0.001, 0.999)).g;
       float b = texture(uSceneTex, clamp(vUv - offset - dir * caAmt, 0.001, 0.999)).b;
       accum += vec3(r, g, b);
     }
-    accum /= 5.0;
+    accum /= 6.0;
   } else {
     float r = texture(uSceneTex, clamp(vUv + dir * caAmt, 0.001, 0.999)).r;
     float g = texture(uSceneTex, vUv).g;
@@ -388,10 +391,25 @@ void main() {
     accum = max(accum, trail * uLongExposureMix);
   }
 
-  // Subtle bloom lift on emissive peaks
+  // Asphalt Shockwave expanding energy ring & peripheral energy tint
+  if (uShockwavePulse > 0.01) {
+    float ringR = (1.0 - uShockwavePulse) * 0.95;
+    float ring = smoothstep(0.08, 0.0, abs(dist - ringR)) * uShockwavePulse;
+    accum += vec3(0.95, 0.25, 1.0) * ring * 0.85;
+  }
+  if (uNitroMode > 0.5) {
+    float edgeMask = smoothstep(0.32, 0.88, dist);
+    vec3 nitroTint = uNitroMode > 3.5 ? vec3(0.88, 0.22, 1.0) :
+                     uNitroMode > 2.5 ? vec3(1.0, 0.34, 0.08) :
+                     uNitroMode > 1.5 ? vec3(0.0, 0.92, 1.0) :
+                                        vec3(1.0, 0.82, 0.14);
+    accum += nitroTint * edgeMask * (uNitroMode > 3.5 ? 0.22 : 0.10);
+  }
+
+  // Punchy HDR bloom lift on emissive peaks
   float luma = dot(accum, vec3(0.2126, 0.7152, 0.0722));
-  if (luma > 0.75) {
-    accum += (accum - 0.75) * 0.35;
+  if (luma > 0.68) {
+    accum += (accum - 0.68) * 0.45;
   }
 
   accum *= uExposure;

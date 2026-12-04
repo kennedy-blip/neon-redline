@@ -67,6 +67,7 @@
           :countdownSec="countdownSec"
           :eventProgress="eventProgress"
           :toastMessage="toastMessage"
+          :stuntBanner="stuntBanner"
           :heatLevel="heatLevel"
           :isCoolingDown="isCoolingDown"
           :isRewinding="isRewinding"
@@ -82,6 +83,8 @@
           :springNosPct="springSnap.nitrousPct"
           :springWheelDeg="springSnap.wheelDeg"
           :heatScale="springSnap.heatScale"
+          :autoAccel="autoAccel"
+          :touchDrive="touchDrive"
           @canvas-ready="onCanvasReady"
           @orbit-camera="onOrbitCamera"
           @abort-event="abortEvent"
@@ -90,6 +93,9 @@
           @shift-up="sim.shiftUp()"
           @shift-down="sim.shiftDown()"
           @sim-gyro="(v) => (simGyroVal = v)"
+          @trigger-360="trigger360"
+          @toggle-auto-accel="toggleAutoAccel"
+          @toggle-touch-drive="toggleTouchDrive"
         />
       </div>
     </main>
@@ -247,7 +253,13 @@ const weatherId = ref('midnight_clear');
 const hasDriven = ref(false);
 const photoModeActive = ref(false);
 const toastMessage = ref('');
+const stuntBanner = ref('');
+const autoAccel = ref(false);
+const touchDrive = ref(false);
 let toastTimer = 0;
+let stuntTimer = 0;
+let spin360Queued = false;
+let prevNitroMode = 'off';
 
 const profile = reactive({ ...DEFAULT_DRIVER_PROFILE });
 const telemetry = ref({ ...sim.lastTelemetry });
@@ -352,6 +364,37 @@ function showToast(msg, ms = 2600) {
   }, ms);
 }
 
+function showStuntBanner(msg, ms = 1900) {
+  stuntBanner.value = msg;
+  clearTimeout(stuntTimer);
+  stuntTimer = setTimeout(() => {
+    stuntBanner.value = '';
+  }, ms);
+}
+
+function trigger360() {
+  hasDriven.value = true;
+  audioEngine.ensureInit();
+  spin360Queued = true;
+  audioEngine.trigger360Whoosh();
+}
+
+function toggleAutoAccel() {
+  autoAccel.value = !autoAccel.value;
+  sim.assists.autoAccel = autoAccel.value;
+  if (autoAccel.value) {
+    hasDriven.value = true;
+    audioEngine.ensureInit();
+  }
+  showStuntBanner(autoAccel.value ? '⚡ AUTO-GAS ENABLED' : 'MANUAL THROTTLE');
+}
+
+function toggleTouchDrive() {
+  touchDrive.value = !touchDrive.value;
+  sim.assists.touchDrive = touchDrive.value;
+  showStuntBanner(touchDrive.value ? '🛣️ TOUCHDRIVE ASSIST ON' : 'MANUAL STEERING');
+}
+
 function toggleDrawer(name) {
   activeDrawer.value = activeDrawer.value === name ? null : name;
 }
@@ -428,6 +471,8 @@ function onSelectCar(carId) {
 
 function onSelectAssist(presetId) {
   sim.setAssistPreset(presetId);
+  autoAccel.value = Boolean(sim.assists.autoAccel);
+  touchDrive.value = Boolean(sim.assists.touchDrive);
   showToast(`Assists: ${sim.assists.label}`);
 }
 
@@ -637,6 +682,13 @@ function onKeyDown(e) {
     hasDriven.value = true;
     audioEngine.ensureInit();
   }
+  if (code === 'KeyZ') {
+    trigger360();
+  }
+  if (code === 'ShiftLeft' || code === 'ShiftRight') {
+    hasDriven.value = true;
+    audioEngine.ensureInit();
+  }
   if (code === 'KeyC') cycleCam();
   if (code === 'KeyE') sim.shiftUp();
   if (code === 'KeyQ') sim.shiftDown();
@@ -725,8 +777,10 @@ function mainLoop(now) {
     brake: Math.max(kbBrake, touchState.brake, gp?.brake || 0),
     handbrake: kbHandbrake || touchState.handbrake || Boolean(gp?.handbrake),
     nitrous: kbNitrous || touchState.nitrous || Boolean(gp?.nitrous) || nosPulseTimer > 0 || micShout,
+    spin360: spin360Queued,
     rewind: kbRewind
   };
+  spin360Queued = false;
 
   if (photoModeActive.value && renderer) {
     // Photo Mode Free-Fly Camera WASD
@@ -750,14 +804,30 @@ function mainLoop(now) {
     replayIndex.value = (replayIndex.value + 1) % replayRecorder.frames.length;
     scrubReplay(replayIndex.value);
   } else {
-    // Step 120 Hz Car Physics + Rival AI + Events
-    const obstacles = eventsEngine.getCollisionObstacles();
-    const tel = sim.step(dt, inputs, obstacles);
-    eventsEngine.step(dt, sim, tel, {
+    // Asphalt Slow-Mo Hitstop during Knockdowns!
+    const simDt = eventsEngine.slowMoTimer > 0 ? dt * 0.28 : dt;
+
+    const evCallbacks = {
+      onKnockdown: (label, cash, rep) => {
+        profile.cash += cash;
+        profile.reputation += rep;
+        profile.repLevel = 1 + Math.floor(profile.reputation / 350);
+        audioEngine.triggerKnockdownCrunch();
+        showStuntBanner(`${label} +$${cash}`, 2400);
+      },
+      onStunt: (st) => {
+        if (st.cash) profile.cash += st.cash;
+        if (st.type === 'nitro_bottle') {
+          audioEngine.triggerNitroBottlePickup(st.label.includes('BLUE'));
+        } else if (st.type === 'spin360') {
+          audioEngine.trigger360Whoosh();
+        }
+        showStuntBanner(st.cash ? `${st.label} +$${st.cash}` : st.label, 1800);
+      },
       onCloseCall: (cash, combo) => {
         profile.cash += cash;
-        audioEngine.triggerTrafficPassbyDoppler(tel.speedMs || 42);
-        showToast(`⚡ CLOSE CALL ${combo}x +$${cash}`);
+        audioEngine.triggerTrafficPassbyDoppler(telemetry.value?.speedMs || 42);
+        showStuntBanner(`⚡ NEAR MISS ${combo}x +$${cash}`, 1600);
       },
       onSpeedCamera: (cam, kmh) => {
         showToast(`📸 ${cam.name}: ${kmh} km/h!`);
@@ -788,7 +858,19 @@ function mainLoop(now) {
           4200
         );
       }
-    });
+    };
+
+    // Step 120 Hz Asphalt Car Physics + Rival AI + Knockdowns + Stunts
+    const obstacles = eventsEngine.getCollisionObstacles(sim, evCallbacks);
+    const tel = sim.step(simDt, inputs, obstacles);
+    eventsEngine.step(simDt, sim, tel, evCallbacks);
+
+    if (tel.nitroMode !== prevNitroMode) {
+      if (tel.nitroMode !== 'off') {
+        audioEngine.triggerNitroIgnition(tel.nitroMode);
+      }
+      prevNitroMode = tel.nitroMode;
+    }
 
     replayRecorder.recordFrame(sim.state, tel, inputs);
     replayFramesCount.value = replayRecorder.frames.length;

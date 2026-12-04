@@ -388,6 +388,7 @@ export class OpenWorldRacingRenderer {
 
     this.postU = this.getUniforms(gl, this.postProg, [
       'uSceneTex', 'uAccumTex', 'uSpeedNorm', 'uNitrousActive',
+      'uShockwavePulse', 'uNitroMode',
       'uExposure', 'uDofStrength', 'uLongExposureMix', 'uFilterMode', 'uTime'
     ]);
     this.partU = this.getUniforms(gl, this.particleProg, ['uViewProj', 'uPixelRatio']);
@@ -658,12 +659,20 @@ export class OpenWorldRacingRenderer {
       emissiveMesh.addBox(cam.x + 11.4, 7.1, cam.z, 1.4, 0.8, 0.8, 0.98, 0.72, 0.1, 1);
     }
 
-    // Downtown & Harbor Jump Ramps
+    // Asphalt Barrel-Roll (curved) & Flat Launch Ramps with glowing chevrons
     for (const ramp of JUMP_RAMPS) {
-      cityMesh.addBox(ramp.x, 0.65, ramp.z, 8.2, 1.3, 10.5, 0.14, 0.18, 0.28, 1);
-      emissiveMesh.addBox(ramp.x, 1.38, ramp.z, 8.0, 0.16, 1.2, 0.0, 0.96, 1.0, 1);
-      emissiveMesh.addBox(ramp.x - 3.9, 1.0, ramp.z, 0.25, 0.9, 10.5, 1.0, 0.16, 0.52, 1);
-      emissiveMesh.addBox(ramp.x + 3.9, 1.0, ramp.z, 0.25, 0.9, 10.5, 1.0, 0.16, 0.52, 1);
+      const isBarrel = ramp.kind === 'barrel';
+      const col = isBarrel ? [0.92, 0.28, 0.98] : [0.0, 0.96, 1.0];
+      const tilt = isBarrel ? (ramp.dirSign || 1) * 0.45 : 0;
+      cityMesh.addBox(ramp.x, 0.72, ramp.z, 7.8, 1.45, 11.2, 0.12, 0.16, 0.24, 1);
+      // Neon launch lip & side rails
+      emissiveMesh.addBox(ramp.x, 1.48 + tilt * 0.4, ramp.z - 4.8, 7.6, 0.22, 1.2, col[0], col[1], col[2], 1);
+      emissiveMesh.addBox(ramp.x - 3.8, 1.05, ramp.z, 0.26, 0.95, 11.2, col[0], col[1], col[2], 1);
+      emissiveMesh.addBox(ramp.x + 3.8, 1.05 + Math.abs(tilt), ramp.z, 0.26, 0.95, 11.2, 1.0, 0.16, 0.52, 1);
+      // Glowing chevron bars along ramp surface
+      for (let c = -1; c <= 1; c++) {
+        emissiveMesh.addBox(ramp.x, 1.50, ramp.z + c * 3.0, 4.4, 0.08, 0.65, col[0], col[1], col[2], 0.95);
+      }
     }
 
     // Kuro Downtown Crosswalks & Multi-Level Parking Garage Drift Spiral (at 320, -480)
@@ -789,11 +798,29 @@ export class OpenWorldRacingRenderer {
     police.addBox(0.34, 1.28, 0.1, 0.54, 0.14, 0.22, 1.0, 0.12, 0.18, 1);
     this.policeBarMesh = uploadMesh(gl, police);
 
-    // 6. Nitrous / Backfire Exhaust Cone
-    const flame = new MeshBuilder();
-    flame.addBox(-0.42, 0.30, 2.48, 0.14, 0.14, 0.68, 0.12, 0.82, 1.0, 0.95);
-    flame.addBox(0.42, 0.30, 2.48, 0.14, 0.14, 0.68, 0.12, 0.82, 1.0, 0.95);
-    this.flameMesh = uploadMesh(gl, flame);
+    // 6. Color-Coded Asphalt Nitro & Shockwave Exhaust Cones
+    const makeFlameMesh = (r, g, b, len, rad) => {
+      const mb = new MeshBuilder();
+      mb.addBox(-0.42, 0.32, 2.34 + len * 0.5, rad, rad, len, r, g, b, 0.96);
+      mb.addBox(0.42, 0.32, 2.34 + len * 0.5, rad, rad, len, r, g, b, 0.96);
+      return uploadMesh(gl, mb);
+    };
+    this.flameYellowMesh = makeFlameMesh(1.0, 0.85, 0.16, 0.85, 0.16);
+    this.flameBlueMesh = makeFlameMesh(0.0, 0.95, 1.0, 1.15, 0.18);
+    this.flameRedMesh = makeFlameMesh(1.0, 0.32, 0.06, 1.30, 0.20);
+    this.flameShockwaveMesh = makeFlameMesh(0.95, 0.24, 1.0, 1.85, 0.28);
+    this.flameMesh = this.flameBlueMesh;
+
+    // 7. Spinning Asphalt Nitro Bottles (Yellow & Blue)
+    const yellowB = new MeshBuilder();
+    yellowB.addBox(0, 0, 0, 0.44, 1.15, 0.44, 1.0, 0.82, 0.08, 1);
+    yellowB.addBox(0, 0.68, 0, 0.24, 0.28, 0.24, 1.0, 0.96, 0.65, 1);
+    this.bottleYellowMesh = uploadMesh(gl, yellowB);
+
+    const blueB = new MeshBuilder();
+    blueB.addBox(0, 0, 0, 0.48, 1.25, 0.48, 0.0, 0.94, 1.0, 1);
+    blueB.addBox(0, 0.72, 0, 0.26, 0.30, 0.26, 0.85, 0.98, 1.0, 1);
+    this.bottleBlueMesh = uploadMesh(gl, blueB);
   }
 
   cycleCamera() {
@@ -834,8 +861,8 @@ export class OpenWorldRacingRenderer {
       this.spawnParticle(rx, ry, rz, -1.5, -24, 0.5, 0.55, 0.85, 1.0, 0.45, 0.22, 0.55);
     }
 
-    // Tire drift smoke (lit by street neon!)
-    if (Math.abs(telemetry.driftAngleDeg) > 10 && speedMs > 6) {
+    // Tire drift smoke + orange Asphalt drift sparks
+    if (Math.abs(telemetry.driftAngleDeg) > 10 && speedMs > 6 && !s.isAirborne) {
       for (const side of [-0.82, 0.82]) {
         const wx = s.x - fwdX * 1.35 + rightX * side;
         const wz = s.z - fwdZ * 1.35 + rightZ * side;
@@ -847,6 +874,34 @@ export class OpenWorldRacingRenderer {
           1.2 + Math.random() * 1.4,
           (Math.random() - 0.5) * 1.5,
           0.78, 0.82, 0.94, 0.42, 1.6, 0.85
+        );
+        if (s.isDrifting && Math.random() < 0.75) {
+          this.spawnParticle(
+            wx,
+            s.y + 0.12,
+            wz,
+            -fwdX * 8 + (Math.random() - 0.5) * 3,
+            1.4 + Math.random() * 2.5,
+            -fwdZ * 8 + (Math.random() - 0.5) * 3,
+            1.0, 0.62, 0.12, 0.92, 0.35, 0.36
+          );
+        }
+      }
+    }
+
+    // Shockwave Plasma Sparks Burst
+    if (s.nitroMode === 'shockwave' || s.shockwavePulse > 0.2) {
+      for (let i = 0; i < (this.ecoMode ? 2 : 5); i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 4 + Math.random() * 10;
+        this.spawnParticle(
+          s.x - fwdX * 1.8,
+          s.y + 0.45 + Math.random() * 0.4,
+          s.z - fwdZ * 1.8,
+          Math.cos(ang) * spd - fwdX * 6,
+          1.0 + Math.random() * 2.5,
+          Math.sin(ang) * spd - fwdZ * 6,
+          0.95, 0.28, 1.0, 0.9, 0.55, 0.42
         );
       }
     }
@@ -922,9 +977,12 @@ export class OpenWorldRacingRenderer {
     const rightX = Math.cos(s.heading);
     const rightZ = Math.sin(s.heading);
 
-    // Compute active camera eye & target
+    // Compute active Asphalt Dynamic Action Camera eye & target
     let camEye, camTarget, fovDeg;
-    const speedNorm = Math.min(1, (telemetry.speedKmh || 0) / 310);
+    let camUp = [0, 1, 0];
+    const speedNorm = Math.min(1, (telemetry.speedKmh || 0) / 380);
+    const nitroLevelMap = { off: 0, yellow: 1, blue: 2, red: 3, shockwave: 4 };
+    const nitroModeNum = nitroLevelMap[s.nitroMode] || 0;
 
     if (this.photoMode) {
       const cy = Math.cos(this.photoCam.yaw);
@@ -940,50 +998,66 @@ export class OpenWorldRacingRenderer {
       fovDeg = this.photoCam.fovDeg;
     } else {
       const lagAngle = s.heading + (springBank?.camLagYaw?.value || 0) + this.orbitYaw;
-      const driftOffset = springBank?.camDriftSwing?.value || 0;
+      const driftOffset = (springBank?.camDriftSwing?.value || 0) * 1.25;
       const cFwdX = Math.sin(lagAngle);
       const cFwdZ = -Math.cos(lagAngle);
       const cRightX = Math.cos(lagAngle);
       const cRightZ = Math.sin(lagAngle);
 
+      // Asphalt Dutch-tilt roll during drifts + subtle high-speed/shockwave micro-shake
+      const dutchRoll = Math.max(-0.13, Math.min(0.13, -(telemetry.driftAngleDeg || 0) * 0.0028));
+      const shakeAmt =
+        (s.nitroMode === 'shockwave' ? 0.045 : 0) +
+        (telemetry.collisionImpact || 0) * 0.14 +
+        (s.shockwavePulse || 0) * 0.08;
+      const shakeX = shakeAmt > 0 ? Math.sin(this.time * 58) * shakeAmt : 0;
+      const shakeY = shakeAmt > 0 ? Math.cos(this.time * 73) * shakeAmt * 0.7 : 0;
+      camUp = [Math.sin(dutchRoll) * cRightX, Math.cos(dutchRoll), Math.sin(dutchRoll) * cRightZ];
+
+      const nitroFovBoost =
+        s.nitroMode === 'shockwave' ? 16 :
+        s.nitroMode === 'red' ? 9 :
+        s.nitroMode === 'blue' ? 7 :
+        s.nitroMode === 'yellow' ? 4 : 0;
+
       if (this.cameraMode === 0) {
-        // Chase Camera
-        const dist = 6.2 + speedNorm * 0.9;
-        const height = 2.25 + this.orbitPitch * 2.2;
+        // Asphalt Dynamic Chase Camera (low, wide, aggressive FOV surge)
+        const dist = 5.8 + speedNorm * 1.2 + (s.nitroMode === 'shockwave' ? 0.9 : 0);
+        const height = 2.08 + this.orbitPitch * 2.0 + (s.isAirborne ? 0.35 : 0);
         camEye = [
-          s.x - cFwdX * dist + cRightX * driftOffset,
-          s.y + height,
+          s.x - cFwdX * dist + cRightX * driftOffset + shakeX,
+          s.y + height + shakeY,
           s.z - cFwdZ * dist + cRightZ * driftOffset
         ];
-        camTarget = [s.x + fwdX * 7.5, s.y + 1.0, s.z + fwdZ * 7.5];
-        fovDeg = 60 + speedNorm * 16 + (s.nitrousActive ? 5 : 0);
+        camTarget = [s.x + fwdX * 8.2, s.y + 0.95, s.z + fwdZ * 8.2];
+        fovDeg = 64 + speedNorm * 16 + nitroFovBoost;
       } else if (this.cameraMode === 1) {
-        // Far Chase
-        const dist = 9.4 + speedNorm * 1.4;
-        camEye = [s.x - cFwdX * dist, s.y + 3.4, s.z - cFwdZ * dist];
-        camTarget = [s.x + fwdX * 9.0, s.y + 1.1, s.z + fwdZ * 9.0];
-        fovDeg = 62 + speedNorm * 15;
+        // Far Action Chase
+        const dist = 8.8 + speedNorm * 1.6;
+        camEye = [s.x - cFwdX * dist + shakeX, s.y + 3.15 + shakeY, s.z - cFwdZ * dist];
+        camTarget = [s.x + fwdX * 9.5, s.y + 1.05, s.z + fwdZ * 9.5];
+        fovDeg = 65 + speedNorm * 15 + nitroFovBoost * 0.85;
       } else if (this.cameraMode === 2) {
         // Hood Cam
-        camEye = [s.x + fwdX * 0.35, s.y + 1.16, s.z + fwdZ * 0.35];
+        camEye = [s.x + fwdX * 0.35 + shakeX, s.y + 1.16 + shakeY, s.z + fwdZ * 0.35];
         camTarget = [s.x + fwdX * 18, s.y + 0.95, s.z + fwdZ * 18];
-        fovDeg = 66 + speedNorm * 14;
+        fovDeg = 68 + speedNorm * 14 + nitroFovBoost * 0.7;
       } else if (this.cameraMode === 3) {
         // Cockpit Cam
         camEye = [s.x - rightX * 0.34 - fwdX * 0.15, s.y + 1.04, s.z - rightZ * 0.34 - fwdZ * 0.15];
         camTarget = [s.x + fwdX * 20 - rightX * 0.25, s.y + 0.96, s.z + fwdZ * 20 - rightZ * 0.25];
-        fovDeg = 68 + speedNorm * 12;
+        fovDeg = 70 + speedNorm * 12 + nitroFovBoost * 0.5;
       } else {
         // Bumper Cam
-        camEye = [s.x + fwdX * 2.25, s.y + 0.56, s.z + fwdZ * 2.25];
+        camEye = [s.x + fwdX * 2.25 + shakeX, s.y + 0.56 + shakeY, s.z + fwdZ * 2.25];
         camTarget = [s.x + fwdX * 24, s.y + 0.52, s.z + fwdZ * 24];
-        fovDeg = 72 + speedNorm * 15;
+        fovDeg = 74 + speedNorm * 15 + nitroFovBoost * 0.7;
       }
     }
 
     const aspect = this.canvas.width / Math.max(1, this.canvas.height);
     mat4Perspective(this.projMat, (fovDeg * Math.PI) / 180, aspect, 0.25, 1600);
-    mat4LookAt(this.viewMat, camEye, camTarget, [0, 1, 0]);
+    mat4LookAt(this.viewMat, camEye, camTarget, camUp);
     mat4Multiply(this.viewProjMat, this.projMat, this.viewMat);
 
     // PASS 1: Render low-res reflection buffer (flipped camera vertically around road y)
@@ -1037,7 +1111,9 @@ export class OpenWorldRacingRenderer {
 
     gl.uniform1f(this.postU.uSpeedNorm, this.photoMode ? 0 : speedNorm);
     gl.uniform1f(this.postU.uNitrousActive, !this.photoMode && s.nitrousActive ? 1.0 : 0.0);
-    gl.uniform1f(this.postU.uExposure, this.photoMode ? this.photoCam.exposure : 1.08);
+    gl.uniform1f(this.postU.uShockwavePulse, this.photoMode ? 0 : (s.shockwavePulse || 0));
+    gl.uniform1f(this.postU.uNitroMode, this.photoMode ? 0 : nitroModeNum);
+    gl.uniform1f(this.postU.uExposure, this.photoMode ? this.photoCam.exposure : 1.12);
     gl.uniform1f(this.postU.uDofStrength, this.photoMode ? this.photoCam.dofStrength : 0.0);
     gl.uniform1f(this.postU.uLongExposureMix, this.photoMode && this.photoCam.longExposure ? 0.85 : 0.0);
     gl.uniform1f(this.postU.uFilterMode, this.photoMode ? this.photoCam.filterMode : 0.0);
@@ -1153,34 +1229,57 @@ export class OpenWorldRacingRenderer {
     gl.bindVertexArray(this.emissiveMesh.vao);
     gl.drawArrays(gl.TRIANGLES, 0, this.emissiveMesh.count);
 
-    // Draw Player Car (unless in Bumper cam)
+    // Draw Player Car (unless in Bumper cam) with 360° Spin & Barrel Roll visual transforms!
     if (this.cameraMode !== 4 || this.photoMode) {
+      const renderHeading = s.heading + (s.visualSpinYaw || 0);
+      const renderRoll = (s.rollRad || 0) + (s.visualBarrelRoll || 0);
+      const flameMode = s.nitrousActive ? s.nitroMode : (telemetry.backfireFlash > 0.25 ? 'red' : 'off');
       this.drawVehicle(
-        s.x, s.y, s.z, s.heading, s.pitchRad, s.rollRad,
+        s.x, s.y, s.z, renderHeading, s.pitchRad, renderRoll,
         s.steerAngle, s.wheelSpinRad,
         this.liveryState.primaryColor, this.liveryState.secondaryColor,
-        this.liveryState.finishType, true, false, s.nitrousActive || telemetry.backfireFlash > 0.25
+        this.liveryState.finishType, true, false, flameMode
       );
     }
 
-    // Draw Rivals
+    // Draw Spinning 3D Asphalt Nitro Bottles
+    if (includeRoadAndParticles && playerSim.nitroBottles) {
+      gl.uniform1f(this.worldU.uMaterialKind, 3.0);
+      for (const b of playerSim.nitroBottles) {
+        if (b.respawnTimer > 0) continue;
+        if (Math.hypot(b.x - camEye[0], b.z - camEye[2]) > 420) continue;
+        const bobY = b.y + Math.sin(this.time * 4.5 + b.z * 0.1) * 0.22;
+        mat4FromTransform(this.modelMat, b.x, bobY, b.z, this.time * 3.2, 0.18, 0.12);
+        mat3FromMat4Upper(this.normalMat, this.modelMat);
+        gl.uniformMatrix4fv(this.worldU.uModel, false, this.modelMat);
+        gl.uniformMatrix3fv(this.worldU.uNormalMat, false, this.normalMat);
+        const mesh = b.type === 'blue' ? this.bottleBlueMesh : this.bottleYellowMesh;
+        gl.bindVertexArray(mesh.vao);
+        gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+      }
+    }
+
+    // Draw Rivals (with tumble tilt when Knocked Down!)
     for (const r of eventsEngine.rivals) {
       if (Math.hypot(r.x - camEye[0], r.z - camEye[2]) < 950) {
-        this.drawVehicle(r.x, r.y, r.z, r.heading, 0, 0, 0, this.time * 24, r.color, '#FFFFFF', 0, false, false, false);
+        const kdRoll = r.kdTimer > 0 ? Math.sin(r.kdTimer * 10) * 0.65 : 0;
+        this.drawVehicle(r.x, r.y, r.z, r.heading, 0, kdRoll, 0, this.time * 24, r.color, '#FFFFFF', 0, false, false, r.kdTimer <= 0 && r.speedMs > 58 ? 'blue' : 'off');
       }
     }
 
     // Draw Traffic
     for (const t of eventsEngine.traffic) {
       if (Math.hypot(t.x - camEye[0], t.z - camEye[2]) < 550) {
-        this.drawVehicle(t.x, t.y, t.z, t.heading, 0, 0, 0, this.time * 16, t.color, '#94A3B8', 1, false, false, false);
+        const kdRoll = t.kdTimer > 0 ? Math.sin(t.kdTimer * 12) * 0.7 : 0;
+        this.drawVehicle(t.x, t.y, t.z, t.heading, 0, kdRoll, 0, this.time * 16, t.color, '#94A3B8', 1, false, false, 'off');
       }
     }
 
     // Draw Highway Patrol Cruisers
     for (const p of eventsEngine.patrolCars) {
       if (p.active) {
-        this.drawVehicle(p.x, p.y, p.z, p.heading, 0, 0, 0, this.time * 28, '#0F172A', '#F8FAFC', 0, false, true, false);
+        const kdRoll = p.kdTimer > 0 ? Math.sin(p.kdTimer * 12) * 0.7 : 0;
+        this.drawVehicle(p.x, p.y, p.z, p.heading, 0, kdRoll, 0, this.time * 28, '#0F172A', '#F8FAFC', 0, false, true, 'off');
       }
     }
 
@@ -1188,8 +1287,8 @@ export class OpenWorldRacingRenderer {
     if (eventsEngine.activeEvent?.type === 'timeattack' && eventsEngine.eventPhase === 'running') {
       const ghostT = eventsEngine.eventTimer;
       const gx = Math.sin(ghostT * 0.08) * 6;
-      const gz = -ghostT * 52;
-      this.drawVehicle(gx, 0.12, gz, 0, 0, 0, 0, this.time * 32, '#00F0FF', '#FFFFFF', 3, false, false, true);
+      const gz = -ghostT * 58;
+      this.drawVehicle(gx, 0.12, gz, 0, 0, 0, 0, this.time * 32, '#00F0FF', '#FFFFFF', 3, false, false, 'blue');
     }
 
     // Draw Cockpit Interior Steering Wheel, Working RPM Gauge Strip & Rain Wipers in Cockpit Cam
@@ -1276,7 +1375,7 @@ export class OpenWorldRacingRenderer {
     gl.disable(gl.BLEND);
   }
 
-  drawVehicle(x, y, z, heading, pitch, roll, steerAngle, wheelSpin, primaryHex, secondaryHex, finishType, useLiveryTex, isPolice, showFlame) {
+  drawVehicle(x, y, z, heading, pitch, roll, steerAngle, wheelSpin, primaryHex, secondaryHex, finishType, useLiveryTex, isPolice, flameMode = 'off') {
     const gl = this.gl;
     const pRgb = hexToRgb01(primaryHex);
     const sRgb = hexToRgb01(secondaryHex);
@@ -1319,9 +1418,14 @@ export class OpenWorldRacingRenderer {
       gl.bindVertexArray(this.policeBarMesh.vao);
       gl.drawArrays(gl.TRIANGLES, 0, this.policeBarMesh.count);
     }
-    if (showFlame) {
-      gl.bindVertexArray(this.flameMesh.vao);
-      gl.drawArrays(gl.TRIANGLES, 0, this.flameMesh.count);
+    if (flameMode && flameMode !== 'off') {
+      const fMesh =
+        flameMode === 'shockwave' ? this.flameShockwaveMesh :
+        flameMode === 'red' ? this.flameRedMesh :
+        flameMode === 'yellow' ? this.flameYellowMesh :
+        this.flameBlueMesh;
+      gl.bindVertexArray(fMesh.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, fMesh.count);
     }
 
     // 4 Wheels
@@ -1364,12 +1468,14 @@ export class OpenWorldRacingRenderer {
       pushTri(a0, b1, b0, r, g, b, a);
     };
 
-    // Taillight ribbon trails
+    // Taillight ribbon trails (color-coded by Nitro mode!)
     for (let i = 1; i < this.trailPoints.length; i++) {
       const p0 = this.trailPoints[i - 1];
       const p1 = this.trailPoints[i];
-      const alpha = Math.max(0, p1.life * 0.75);
-      const col = p1.nitrous ? [0.0, 0.94, 1.0] : [1.0, 0.12, 0.34];
+      const alpha = Math.max(0, p1.life * 0.78);
+      const col = p1.nitrous
+        ? (playerSim.state.nitroMode === 'shockwave' ? [0.92, 0.22, 1.0] : [0.0, 0.94, 1.0])
+        : [1.0, 0.12, 0.34];
       pushRibbon(
         [p0.lx, p0.ly + 0.06, p0.lz],
         [p0.lx, p0.ly - 0.06, p0.lz],
@@ -1384,6 +1490,25 @@ export class OpenWorldRacingRenderer {
         [p1.rx, p1.ry - 0.06, p1.rz],
         col[0], col[1], col[2], alpha
       );
+    }
+
+    // 3D Shockwave Expanding Ring around player car
+    if (playerSim.state.shockwavePulse > 0.05) {
+      const s = playerSim.state;
+      const rIn = (1 - s.shockwavePulse) * 9.5 + 1.2;
+      const rOut = rIn + 0.85;
+      const segs = 20;
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        pushRibbon(
+          [s.x + Math.cos(a0) * rIn, s.y + 0.45, s.z + Math.sin(a0) * rIn],
+          [s.x + Math.cos(a0) * rOut, s.y + 0.45, s.z + Math.sin(a0) * rOut],
+          [s.x + Math.cos(a1) * rIn, s.y + 0.45, s.z + Math.sin(a1) * rIn],
+          [s.x + Math.cos(a1) * rOut, s.y + 0.45, s.z + Math.sin(a1) * rOut],
+          0.95, 0.24, 1.0, s.shockwavePulse * 0.9
+        );
+      }
     }
 
     // Waypoint / Checkpoint sky pillar
