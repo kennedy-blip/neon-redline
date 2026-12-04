@@ -1,0 +1,21 @@
+{
+  "appId": "com.neonredline.app",
+  "appName": "NEON-REDLINE",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#06080F"
+  },
+  "plugins": {
+    "RacingGyroWheel": {
+      "sampleRateHz": 200
+    },
+    "EngineHaptic": {
+      "enabled": true
+    }
+  }
+}
