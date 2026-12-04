@@ -44,6 +44,37 @@ pub struct TuneSetup {
     pub camber_deg: f64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NitroMode {
+    Off,
+    Yellow,
+    BluePerfect,
+    RedDouble,
+    Shockwave,
+}
+
+impl NitroMode {
+    pub fn torque_mult(self) -> f64 {
+        match self {
+            NitroMode::Off => 1.0,
+            NitroMode::Yellow => 1.28,
+            NitroMode::BluePerfect => 1.44,
+            NitroMode::RedDouble => 1.52,
+            NitroMode::Shockwave => 1.82,
+        }
+    }
+
+    pub fn drain_per_sec(self) -> f64 {
+        match self {
+            NitroMode::Off => 0.0,
+            NitroMode::Yellow => 11.5,
+            NitroMode::BluePerfect => 8.2,
+            NitroMode::RedDouble => 17.5,
+            NitroMode::Shockwave => 26.0,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct VehicleDynamicState {
     pub x: f64,
@@ -57,6 +88,7 @@ pub struct VehicleDynamicState {
     pub gear: i32,
     pub boost_bar: f64,
     pub nitrous_tank: f64,
+    pub nitro_mode: NitroMode,
 }
 
 /// Pacejka Magic Formula:
@@ -147,11 +179,14 @@ pub fn step_vehicle_dynamics(
     state.rpm += (target_rpm - state.rpm) * (dt * 18.0).min(1.0);
     state.rpm = state.rpm.clamp(car.idle_rpm * 0.9, car.redline_rpm + 180.0);
 
-    let nos_mult = if nitrous && state.nitrous_tank > 1.5 {
-        state.nitrous_tank = (state.nitrous_tank - dt * 14.5).max(0.0);
-        1.38
+    let nos_mult = if nitrous && state.nitrous_tank > 0.5 && state.nitro_mode != NitroMode::Off {
+        state.nitrous_tank = (state.nitrous_tank - dt * state.nitro_mode.drain_per_sec()).max(0.0);
+        if state.nitrous_tank <= 0.2 {
+            state.nitro_mode = NitroMode::Off;
+        }
+        state.nitro_mode.torque_mult()
     } else {
-        state.nitrous_tank = (state.nitrous_tank + dt * 2.2).min(100.0);
+        state.nitrous_tank = (state.nitrous_tank + dt * 2.8).min(100.0);
         1.0
     };
 

@@ -1,6 +1,6 @@
 <template>
   <div class="mobile-touch-overlay">
-    <!-- Left Side Steering Zone: Wheel | 200Hz Gyro | Arrow Pads -->
+    <!-- Left Side Steering / Drift Zone -->
     <div class="touch-left-zone">
       <div class="steer-mode-pills">
         <button
@@ -14,9 +14,51 @@
         </button>
       </div>
 
+      <!-- Mode 0: Classic Asphalt Tap Controls (Left-Side Steer Arrows + Big Drift / 360°) -->
+      <div v-if="steerMode === 'asphalt'" class="asphalt-left-cluster">
+        <div class="arrow-pads">
+          <button
+            class="arrow-btn glass-panel tactile-btn"
+            @pointerdown.prevent="arrowSteer = -1"
+            @pointerup="arrowSteer = 0"
+            @pointerleave="arrowSteer = 0"
+            @pointercancel="arrowSteer = 0"
+          >
+            ◀
+          </button>
+          <button
+            class="arrow-btn glass-panel tactile-btn"
+            @pointerdown.prevent="arrowSteer = 1"
+            @pointerup="arrowSteer = 0"
+            @pointerleave="arrowSteer = 0"
+            @pointercancel="arrowSteer = 0"
+          >
+            ▶
+          </button>
+        </div>
+        <div class="asphalt-drift-row">
+          <button
+            class="asphalt-pad drift glass-panel tactile-btn"
+            :class="{ pressed: brakeActive }"
+            @pointerdown.prevent="setAction('brake', true)"
+            @pointerup="setAction('brake', false)"
+            @pointerleave="setAction('brake', false)"
+            @pointercancel="setAction('brake', false)"
+          >
+            DRIFT / BRAKE
+          </button>
+          <button
+            class="asphalt-pad spin glass-panel tactile-btn"
+            @pointerdown.prevent="$emit('trigger-360')"
+          >
+            🌀 360°
+          </button>
+        </div>
+      </div>
+
       <!-- Mode 1: On-Screen Spring-Self-Centering Steering Wheel -->
       <div
-        v-if="steerMode === 'wheel'"
+        v-else-if="steerMode === 'wheel'"
         ref="wheelEl"
         class="virtual-wheel glass-panel"
         :style="{ transform: `rotate(${wheelDeg}deg)` }"
@@ -88,26 +130,21 @@
       </div>
     </div>
 
-    <!-- Right Side Pedals + Handbrake / Nitrous / Shift Paddles -->
+    <!-- Right Side Pedals + Shockwave Nitro / 360° / Shift Paddles -->
     <div class="touch-right-zone">
       <div class="action-mini-row">
         <button
           class="mini-action glass-panel tactile-btn"
-          :class="{ lit: handbrakeActive }"
-          @pointerdown.prevent="setAction('handbrake', true)"
-          @pointerup="setAction('handbrake', false)"
-          @pointerleave="setAction('handbrake', false)"
+          :class="{ lit: autoAccel }"
+          @click="$emit('toggle-auto-accel')"
         >
-          HB
+          AUTO
         </button>
         <button
-          class="mini-action nos glass-panel tactile-btn"
-          :class="{ lit: nitrousActive }"
-          @pointerdown.prevent="setAction('nitrous', true)"
-          @pointerup="setAction('nitrous', false)"
-          @pointerleave="setAction('nitrous', false)"
+          class="mini-action glass-panel tactile-btn"
+          @pointerdown.prevent="$emit('trigger-360')"
         >
-          NOS
+          360°
         </button>
         <button class="mini-action glass-panel tactile-btn" @click="$emit('shift-down')">-</button>
         <button class="mini-action glass-panel tactile-btn" @click="$emit('shift-up')">+</button>
@@ -115,16 +152,17 @@
 
       <div class="pedals-row">
         <button
-          class="pedal-btn brake glass-panel tactile-btn"
-          :class="{ pressed: brakeActive }"
-          @pointerdown.prevent="setAction('brake', true)"
-          @pointerup="setAction('brake', false)"
-          @pointerleave="setAction('brake', false)"
-          @pointercancel="setAction('brake', false)"
+          class="pedal-btn nos glass-panel tactile-btn"
+          :class="{ pressed: nitrousActive, 'sw-ready': nitroPct >= 98 }"
+          @pointerdown.prevent="setAction('nitrous', true)"
+          @pointerup="setAction('nitrous', false)"
+          @pointerleave="setAction('nitrous', false)"
+          @pointercancel="setAction('nitrous', false)"
         >
-          <span>BRAKE</span>
+          <span>{{ nitroPct >= 98 ? 'SHOCKWAVE' : 'NITRO' }}</span>
         </button>
         <button
+          v-if="!autoAccel"
           class="pedal-btn gas glass-panel tactile-btn"
           :class="{ pressed: gasActive }"
           @pointerdown.prevent="setAction('throttle', true)"
@@ -143,10 +181,13 @@
 import { ref, computed, watch } from 'vue';
 
 const props = defineProps({
-  steerMode: { type: String, default: 'wheel' },
+  steerMode: { type: String, default: 'asphalt' },
   gyroRealActive: { type: Boolean, default: false },
   gyroSteer: { type: Number, default: 0 },
-  springWheelDeg: { type: Number, default: 0 }
+  springWheelDeg: { type: Number, default: 0 },
+  autoAccel: { type: Boolean, default: false },
+  nitroMode: { type: String, default: 'off' },
+  nitroPct: { type: Number, default: 85 }
 });
 
 const emit = defineEmits([
@@ -155,10 +196,13 @@ const emit = defineEmits([
   'calibrate-gyro',
   'shift-up',
   'shift-down',
-  'sim-gyro'
+  'sim-gyro',
+  'trigger-360',
+  'toggle-auto-accel'
 ]);
 
 const steerModes = [
+  { id: 'asphalt', label: 'Asphalt' },
   { id: 'wheel', label: 'Wheel' },
   { id: 'gyro', label: 'Gyro' },
   { id: 'arrows', label: 'Arrows' }
@@ -177,7 +221,7 @@ const nitrousActive = ref(false);
 
 const steerValue = computed(() => {
   if (props.steerMode === 'wheel') return wheelSteer.value;
-  if (props.steerMode === 'arrows') return arrowSteer.value;
+  if (props.steerMode === 'arrows' || props.steerMode === 'asphalt') return arrowSteer.value;
   return props.gyroRealActive ? props.gyroSteer : gyroSimValue.value;
 });
 
@@ -248,7 +292,7 @@ function setAction(kind, val) {
 
 .touch-left-zone {
   position: absolute;
-  left: 16px;
+  left: 14px;
   bottom: 148px;
   display: flex;
   flex-direction: column;
@@ -276,6 +320,40 @@ function setAction(kind, val) {
   color: #fff;
   border-color: var(--neon-cyan);
   background: rgba(0, 240, 255, 0.22);
+}
+
+.asphalt-left-cluster {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.asphalt-drift-row {
+  display: flex;
+  gap: 6px;
+}
+
+.asphalt-pad {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--text-main);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  touch-action: none;
+}
+
+.asphalt-pad.drift {
+  border-color: rgba(255, 42, 133, 0.55);
+}
+
+.asphalt-pad.spin {
+  border-color: rgba(0, 240, 255, 0.55);
+}
+
+.asphalt-pad.pressed {
+  background: rgba(255, 42, 133, 0.35);
 }
 
 .virtual-wheel {
@@ -379,16 +457,17 @@ function setAction(kind, val) {
 
 .arrow-btn {
   width: 58px;
-  height: 58px;
-  border-radius: 16px;
+  height: 54px;
+  border-radius: 14px;
   color: var(--text-main);
   font-size: 20px;
   font-weight: 800;
+  touch-action: none;
 }
 
 .touch-right-zone {
   position: absolute;
-  right: 16px;
+  right: 14px;
   bottom: 148px;
   display: flex;
   flex-direction: column;
@@ -404,21 +483,17 @@ function setAction(kind, val) {
 
 .mini-action {
   min-width: 38px;
-  height: 32px;
+  height: 30px;
   padding: 0 8px;
-  border-radius: 10px;
+  border-radius: 9px;
   color: var(--text-main);
   font-size: 10px;
   font-weight: 800;
 }
 
-.mini-action.nos {
-  border-color: rgba(0, 240, 255, 0.55);
-}
-
 .mini-action.lit {
-  background: var(--neon-primary);
-  color: #fff;
+  background: var(--neon-cyan);
+  color: #05070e;
 }
 
 .pedals-row {
@@ -427,13 +502,13 @@ function setAction(kind, val) {
 }
 
 .pedal-btn {
-  width: 66px;
-  height: 92px;
+  width: 78px;
+  height: 88px;
   border-radius: 16px;
   color: var(--text-main);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -445,8 +520,13 @@ function setAction(kind, val) {
   border-color: rgba(0, 240, 255, 0.55);
 }
 
-.pedal-btn.brake {
-  border-color: rgba(255, 42, 133, 0.55);
+.pedal-btn.nos {
+  border-color: rgba(232, 121, 249, 0.65);
+}
+
+.pedal-btn.nos.sw-ready {
+  background: rgba(232, 121, 249, 0.28);
+  box-shadow: 0 0 18px rgba(232, 121, 249, 0.6);
 }
 
 .pedal-btn.pressed {

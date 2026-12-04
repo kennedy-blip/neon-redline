@@ -1,6 +1,6 @@
 /**
- * NEON-REDLINE — Racing-Line Optimizer, 6 Event Types, Living Traffic,
- * Highway Patrol Heat System & GPS Route Engine (ES2024 JS Mirror of Rust & Go).
+ * NEON-REDLINE — Asphalt-Style Rival AI, Knockdown Takedowns, Stunt Combos,
+ * 6 Event Types, Living Traffic, Patrol Heat & GPS Route Engine (ES2024 JS).
  */
 
 import { WORLD_ROAD_NETWORK, SPEED_CAMERAS, getWorldSurfaceAt } from './carDynamicsEngine.js';
@@ -9,9 +9,9 @@ export const EVENT_CATALOG = [
   {
     id: 'neon-bay-sprint',
     type: 'circuit',
-    typeLabel: 'Circuit / Sprint Race',
+    typeLabel: 'Asphalt Sprint Race',
     icon: '🏁',
-    name: 'Neon Bay Midnight GP',
+    name: 'Neon Bay Shockwave GP',
     district: 'expressway',
     roadId: 'expressway',
     startX: 0,
@@ -19,16 +19,16 @@ export const EVENT_CATALOG = [
     startHeading: 0,
     rivalsCount: 3,
     laps: 1,
-    rewardCash: 18500,
-    rewardRep: 420,
-    description: 'High-speed expressway sprint through Bay Tunnels and the illuminated Bay Bridge.'
+    rewardCash: 22500,
+    rewardRep: 480,
+    description: 'High-speed expressway sprint with Barrel-Roll ramps, Blue Nitro pickups & Rival Knockdowns.'
   },
   {
     id: 'crimson-touge-duel',
     type: 'touge',
-    typeLabel: 'Touge Battle',
+    typeLabel: 'Touge Cat & Mouse',
     icon: '⛰️',
-    name: 'Crimson Ridge Cat & Mouse',
+    name: 'Crimson Ridge Touge Duel',
     district: 'touge',
     roadId: 'touge',
     startX: -780,
@@ -36,16 +36,16 @@ export const EVENT_CATALOG = [
     startHeading: Math.PI * 0.55,
     rivalsCount: 1,
     laps: 1,
-    rewardCash: 24000,
-    rewardRep: 580,
-    description: '1v1 mountain pass duel. Pull a 3.0s gap or out-score your rival across 40+ hairpins.'
+    rewardCash: 26000,
+    rewardRep: 620,
+    description: '1v1 mountain pass battle. Pull a 3.0s gap or Knockdown your rival across 40+ hairpins.'
   },
   {
     id: 'bay-top-speed',
     type: 'topspeed',
-    typeLabel: 'Expressway Top-Speed Run',
+    typeLabel: 'Shockwave Top-Speed',
     icon: '🚀',
-    name: 'Wangan 300+ Traffic Needle',
+    name: 'Wangan 380+ Traffic Needle',
     district: 'expressway',
     roadId: 'expressway',
     startX: 0,
@@ -53,14 +53,14 @@ export const EVENT_CATALOG = [
     startHeading: 0,
     rivalsCount: 0,
     durationSec: 55,
-    rewardCash: 16000,
-    rewardRep: 390,
-    description: 'Thread midnight traffic above 250 km/h, trigger Speed Traps & stack Close-Call combos.'
+    rewardCash: 19000,
+    rewardRep: 430,
+    description: 'Thread midnight traffic past 300 km/h, hit Shockwave & stack Near-Miss combos.'
   },
   {
     id: 'kuro-drift-garage',
     type: 'drift',
-    typeLabel: 'Drift Zone',
+    typeLabel: 'Drift & Stunt Zone',
     icon: '🌀',
     name: 'Kuro Neon Spiral Drift',
     district: 'downtown',
@@ -70,14 +70,14 @@ export const EVENT_CATALOG = [
     startHeading: -Math.PI * 0.5,
     rivalsCount: 0,
     durationSec: 65,
-    rewardCash: 17500,
-    rewardRep: 440,
-    description: 'Chain high-angle drifts around Kuro Downtown & Harbor Docks without kissing barriers.'
+    rewardCash: 20500,
+    rewardRep: 480,
+    description: 'Chain sweeping Asphalt drifts, 360° spins & Barrel Rolls around Kuro Downtown.'
   },
   {
     id: 'airfield-drag-launch',
     type: 'drag',
-    typeLabel: 'Drag Race',
+    typeLabel: 'Hypercar Drag Strip',
     icon: '🏎️',
     name: 'Harbor Airfield 1.2 km Drag',
     district: 'harbor',
@@ -88,14 +88,14 @@ export const EVENT_CATALOG = [
     endX: -1660,
     endZ: 1150,
     rivalsCount: 1,
-    rewardCash: 15000,
-    rewardRep: 350,
-    description: 'Hold launch RPM in the green sweet spot during countdown, then nail shifts over 1.2 km.'
+    rewardCash: 18000,
+    rewardRep: 390,
+    description: 'Nail green launch RPM, trigger Perfect Nitro & blast down the 1.2 km runway.'
   },
   {
     id: 'expressway-time-attack',
     type: 'timeattack',
-    typeLabel: 'Time Attack / Ghost Lap',
+    typeLabel: 'Ghost Time Attack',
     icon: '⏱️',
     name: 'Midnight Express Ghost Trial',
     district: 'expressway',
@@ -105,24 +105,19 @@ export const EVENT_CATALOG = [
     startHeading: 0,
     rivalsCount: 0,
     laps: 1,
-    devTargetTimeMs: 79500,
-    rewardCash: 20000,
-    rewardRep: 500,
-    description: 'Chase the built-in Dev Ghost or your own 60 Hz recorded Personal Best ghost.'
+    devTargetTimeMs: 69500,
+    rewardCash: 24000,
+    rewardRep: 540,
+    description: 'Chase the 60 Hz Dev Ghost using Barrel-Roll shortcuts and Shockwave bursts.'
   }
 ];
 
-/**
- * Curvature-based racing-line speed profile solver (Forward + Backward Pass)
- * Direct JS mirror of rust-redline/src/racing_line_optimizer.rs
- */
-export function solveRacingLineSpeedProfile(points, mu = 1.08, maxSpeedMs = 92, aAcc = 8.4, aBrake = 13.5) {
+export function solveRacingLineSpeedProfile(points, mu = 1.28, maxSpeedMs = 108, aAcc = 12.2, aBrake = 16.5) {
   const n = points.length;
   if (n < 3) return [];
   const vProfile = new Float64Array(n);
   const g = 9.81;
 
-  // 1. Curvature corner speed cap: v_max = sqrt(mu * g / kappa)
   for (let i = 0; i < n; i++) {
     const p0 = points[(i - 1 + n) % n];
     const p1 = points[i];
@@ -137,19 +132,17 @@ export function solveRacingLineSpeedProfile(points, mu = 1.08, maxSpeedMs = 92, 
     const ds = 0.5 * (la + lb);
     const kappa = cross / Math.max(2, ds);
     const vCorner = kappa > 0.0005 ? Math.sqrt((mu * g) / kappa) : maxSpeedMs;
-    vProfile[i] = Math.min(maxSpeedMs, Math.max(14, vCorner));
+    vProfile[i] = Math.min(maxSpeedMs, Math.max(18, vCorner));
   }
 
-  // 2. Forward acceleration pass
   for (let pass = 0; pass < 2; pass++) {
     for (let i = 0; i < n; i++) {
       const next = (i + 1) % n;
       const ds = Math.hypot(points[next].x - points[i].x, points[next].z - points[i].z);
-      const powerScale = Math.max(0.25, 1 - vProfile[i] / (maxSpeedMs * 1.15));
+      const powerScale = Math.max(0.3, 1 - vProfile[i] / (maxSpeedMs * 1.15));
       const vNextMax = Math.sqrt(vProfile[i] * vProfile[i] + 2 * aAcc * powerScale * ds);
       vProfile[next] = Math.min(vProfile[next], vNextMax);
     }
-    // 3. Backward braking pass
     for (let i = n - 1; i >= 0; i--) {
       const next = (i + 1) % n;
       const ds = Math.hypot(points[next].x - points[i].x, points[next].z - points[i].z);
@@ -161,9 +154,6 @@ export function solveRacingLineSpeedProfile(points, mu = 1.08, maxSpeedMs = 92, 
   return Array.from(vProfile);
 }
 
-/**
- * Computes a clean GPS spline route from (fromX, fromZ) to (toX, toZ) using world road nodes.
- */
 export function computeGpsRoute(fromX, fromZ, toX, toZ) {
   const express = WORLD_ROAD_NETWORK.expressway;
   if (!express.length) return [];
@@ -207,18 +197,17 @@ export class RaceEventsRivalAiEngine {
     this.rivals = [];
     this.speedProfiles = {};
 
-    // Precompute racing-line speed profiles for every road loop
     for (const road of WORLD_ROAD_NETWORK.allRoads) {
       this.speedProfiles[road.id] = solveRacingLineSpeedProfile(road.pts);
     }
 
     this.activeEvent = null;
-    this.eventPhase = 'idle'; // 'idle' | 'countdown' | 'running' | 'finished'
+    this.eventPhase = 'idle';
     this.eventTimer = 0;
     this.countdownTimer = 0;
     this.eventProgress = {
       position: 1,
-      totalRacers: 1,
+      totalRacers: 4,
       checkpointIdx: 0,
       totalCheckpoints: 12,
       elapsedMs: 0,
@@ -232,21 +221,22 @@ export class RaceEventsRivalAiEngine {
       closeCalls: 0,
       closeCallCombo: 0,
       closeCallTimer: 0,
+      knockdowns: 0,
+      barrelRolls: 0,
+      spins360: 0,
       dragReactionMs: 0,
       dragSweetSpotHeld: false,
       resultBanner: null
     };
 
-    // Heat & Patrol state
-    this.heatLevel = 0; // 0..5
+    this.heatLevel = 0;
     this.heatScore = 0;
     this.coolDownTimer = 0;
     this.isCoolingDown = false;
     this.lastSpeedCamTrigger = {};
+    this.slowMoTimer = 0;
 
-    // Active GPS waypoint
     this.waypoint = { x: 0, z: -480, label: 'Bay Straight Speed Trap', eventId: 'bay-top-speed' };
-
     this.initLivingWorld();
   }
 
@@ -254,10 +244,10 @@ export class RaceEventsRivalAiEngine {
     const palette = ['#CBD5E1', '#64748B', '#38BDF8', '#F472B6', '#FBBF24', '#E2E8F0', '#94A3B8'];
     this.traffic = [];
     const roadDefs = [
-      { id: 'expressway', count: 20, baseSpeed: 24 },
-      { id: 'downtown', count: 8, baseSpeed: 15 },
-      { id: 'touge', count: 5, baseSpeed: 17 },
-      { id: 'harbor', count: 5, baseSpeed: 18 }
+      { id: 'expressway', count: 22, baseSpeed: 28 },
+      { id: 'downtown', count: 8, baseSpeed: 18 },
+      { id: 'touge', count: 5, baseSpeed: 20 },
+      { id: 'harbor', count: 5, baseSpeed: 22 }
     ];
 
     let tid = 0;
@@ -266,7 +256,7 @@ export class RaceEventsRivalAiEngine {
       for (let i = 0; i < def.count; i++) {
         const idx = Math.floor((i / def.count) * pts.length);
         const laneDir = i % 2 === 0 ? 1 : -1;
-        const laneOffset = laneDir * (def.id === 'touge' ? 2.6 : 4.4);
+        const laneOffset = laneDir * (def.id === 'touge' ? 2.8 : 4.8);
         const pt = pts[idx];
         const nx = -pt.tz;
         const nz = pt.tx;
@@ -276,7 +266,7 @@ export class RaceEventsRivalAiEngine {
           idx,
           dir: laneDir,
           laneOffset,
-          speedMs: def.baseSpeed + (i % 4) * 3.2,
+          speedMs: def.baseSpeed + (i % 4) * 3.5,
           x: pt.x + nx * laneOffset,
           y: pt.y + 0.08,
           z: pt.z + nz * laneOffset,
@@ -284,25 +274,28 @@ export class RaceEventsRivalAiEngine {
           vz: 0,
           heading: Math.atan2(pt.tx * laneDir, -pt.tz * laneDir),
           color: palette[tid % palette.length],
-          nearMissed: false
+          nearMissed: false,
+          kdTimer: 0,
+          kdSpin: 0
         });
       }
     }
 
-    // Place 2 visible rival cruisers right ahead on Neon Bay Expressway at spawn!
+    // 3 Asphalt Rivals positioned right ahead on the Expressway grid for instant overtaking & Knockdowns
     this.rivals = [
-      this.createRival('rival-1', 'AKIRA_K', 'kitsune-rx', '#FF2A85', 'expressway', 18, 1.03, 0.2),
-      this.createRival('rival-2', 'REI_V10', 'valkyrie-v10', '#00F0FF', 'expressway', 20, 1.05, 0.12)
+      this.createRival('rival-1', 'AKIRA_K', 'kitsune-rx', '#FF2A85', 'expressway', 18, 1.03, 0.25),
+      this.createRival('rival-2', 'REI_V10', 'valkyrie-v10', '#00F0FF', 'expressway', 20, 1.06, 0.18),
+      this.createRival('rival-3', 'VORTEX_GT', 'stallion-mk7', '#F59E0B', 'expressway', 22, 0.99, 0.30)
     ];
-    // Position first rival visibly ahead at z ~ -55 and second at z ~ -95 on start!
+
     const expPts = WORLD_ROAD_NETWORK.expressway;
-    const spawnIdx = expPts.findIndex((p) => p.z < -50 && Math.abs(p.x) < 20);
+    const spawnIdx = expPts.findIndex((p) => p.z < -35 && Math.abs(p.x) < 20);
     if (spawnIdx >= 0) {
-      this.placeRivalAtIndex(this.rivals[0], 'expressway', (spawnIdx + 1) % expPts.length, -2.8);
-      this.placeRivalAtIndex(this.rivals[1], 'expressway', (spawnIdx + 3) % expPts.length, 2.8);
+      this.placeRivalAtIndex(this.rivals[0], 'expressway', (spawnIdx + 1) % expPts.length, -3.4);
+      this.placeRivalAtIndex(this.rivals[1], 'expressway', (spawnIdx + 3) % expPts.length, 3.4);
+      this.placeRivalAtIndex(this.rivals[2], 'expressway', (spawnIdx + 5) % expPts.length, 0.0);
     }
 
-    // Pedestrians along Kuro Downtown sidewalks
     this.pedestrians = [];
     for (let i = 0; i < 24; i++) {
       const angle = (i / 24) * Math.PI * 2;
@@ -321,10 +314,9 @@ export class RaceEventsRivalAiEngine {
       });
     }
 
-    // Patrol cruisers (spawn near player when Heat >= 2)
     this.patrolCars = [
-      { id: 'patrol-1', active: false, x: 0, y: 0.1, z: 220, vx: 0, vz: 0, heading: 0, speedMs: 0 },
-      { id: 'patrol-2', active: false, x: 400, y: 0.1, z: -480, vx: 0, vz: 0, heading: 0, speedMs: 0 }
+      { id: 'patrol-1', active: false, x: 0, y: 0.1, z: 220, vx: 0, vz: 0, heading: 0, speedMs: 0, kdTimer: 0, kdSpin: 0 },
+      { id: 'patrol-2', active: false, x: 400, y: 0.1, z: -480, vx: 0, vz: 0, heading: 0, speedMs: 0, kdTimer: 0, kdSpin: 0 }
     ];
   }
 
@@ -345,11 +337,13 @@ export class RaceEventsRivalAiEngine {
       vx: 0,
       vz: 0,
       heading: Math.atan2(p.tx, -p.tz),
-      speedMs: 26,
+      speedMs: 30,
       skill,
       aggression,
       progressPts: 0,
-      finished: false
+      finished: false,
+      kdTimer: 0,
+      kdSpin: 0
     };
   }
 
@@ -365,8 +359,10 @@ export class RaceEventsRivalAiEngine {
     rival.y = p.y + 0.08;
     rival.z = p.z + nz * laneOffset;
     rival.heading = Math.atan2(p.tx, -p.tz);
-    rival.speedMs = 24;
+    rival.speedMs = 28;
     rival.finished = false;
+    rival.kdTimer = 0;
+    rival.kdSpin = 0;
   }
 
   setWaypoint(x, z, label, eventId = null) {
@@ -393,7 +389,6 @@ export class RaceEventsRivalAiEngine {
       }
     }
 
-    // Build checkpoints along the road
     const ckCount = ev.type === 'drag' ? 4 : 12;
     this.checkpoints = [];
     for (let c = 1; c <= ckCount; c++) {
@@ -410,12 +405,12 @@ export class RaceEventsRivalAiEngine {
       }
     }
 
-    // Setup event rivals
     if (ev.rivalsCount > 0) {
       this.rivals.forEach((r, idx) => {
         if (idx < ev.rivalsCount) {
-          this.placeRivalAtIndex(r, ev.roadId, startIdx + 1, idx === 0 ? -3.2 : 3.2);
-          r.speedMs = ev.type === 'drag' ? 0 : 12;
+          const laneOffsets = [-3.6, 3.6, 0];
+          this.placeRivalAtIndex(r, ev.roadId, startIdx + 1 + Math.floor(idx / 2), laneOffsets[idx % 3]);
+          r.speedMs = ev.type === 'drag' ? 0 : 18;
           r.progressPts = 0;
         }
       });
@@ -437,6 +432,9 @@ export class RaceEventsRivalAiEngine {
       closeCalls: 0,
       closeCallCombo: 0,
       closeCallTimer: 0,
+      knockdowns: 0,
+      barrelRolls: 0,
+      spins360: 0,
       dragReactionMs: 0,
       dragSweetSpotHeld: false,
       resultBanner: null
@@ -463,6 +461,7 @@ export class RaceEventsRivalAiEngine {
     this.isCoolingDown = false;
     this.patrolCars.forEach((p) => {
       p.active = false;
+      p.kdTimer = 0;
     });
   }
 
@@ -473,13 +472,61 @@ export class RaceEventsRivalAiEngine {
     this.isCoolingDown = false;
   }
 
+  triggerKnockdown(target, label, playerSim, callbacks) {
+    if (target.kdTimer > 0) return;
+    target.kdTimer = 2.4;
+    target.kdSpin = (Math.random() > 0.5 ? 1 : -1) * 9.5;
+    this.slowMoTimer = 0.16;
+    this.eventProgress.knockdowns += 1;
+    playerSim.state.nitrousTank = 100;
+    if (callbacks.onKnockdown) {
+      callbacks.onKnockdown(label, 1500, 180);
+    }
+  }
+
   step(dt, playerSim, playerTelemetry, callbacks = {}) {
+    if (this.slowMoTimer > 0) {
+      this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+    }
+
     const pState = playerSim.state;
     const speedKmh = playerTelemetry.speedKmh || 0;
+
+    // Forward stunt events from CarDynamicsSimulator
+    const stunts = playerSim.consumeStuntEvents();
+    for (const st of stunts) {
+      if (st.type === 'barrel_roll') this.eventProgress.barrelRolls += 1;
+      if (st.type === 'spin360') this.eventProgress.spins360 += 1;
+      if (callbacks.onStunt) callbacks.onStunt(st);
+    }
+
+    // Shockwave Area-of-Effect Knockdown Pulse
+    if (pState.shockwavePulse > 0.65) {
+      for (const r of this.rivals) {
+        if (r.kdTimer <= 0 && Math.hypot(pState.x - r.x, pState.z - r.z) < 8.5) {
+          this.triggerKnockdown(r, `⚡ SHOCKWAVE KNOCKDOWN: ${r.name}!`, playerSim, callbacks);
+        }
+      }
+      for (const p of this.patrolCars) {
+        if (p.active && p.kdTimer <= 0 && Math.hypot(pState.x - p.x, pState.z - p.z) < 8.5) {
+          this.triggerKnockdown(p, '⚡ SHOCKWAVE PATROL TAKEDOWN!', playerSim, callbacks);
+        }
+      }
+    }
 
     // 1. Update Living Traffic
     for (let i = 0; i < this.traffic.length; i++) {
       const car = this.traffic[i];
+      if (car.kdTimer > 0) {
+        car.kdTimer -= dt;
+        car.heading += car.kdSpin * dt;
+        car.x += car.vx * dt;
+        car.z += car.vz * dt;
+        car.vx *= 0.94;
+        car.vz *= 0.94;
+        continue;
+      }
+
       const pts = WORLD_ROAD_NETWORK[car.roadId];
       const n = pts.length;
       const targetPt = pts[car.idx];
@@ -507,18 +554,18 @@ export class RaceEventsRivalAiEngine {
       car.z += car.vz * dt;
       car.y += (targetPt.y + 0.08 - car.y) * Math.min(1, dt * 10);
 
-      // Near-miss close-call detection at speed (> 110 km/h)
       const pDist = Math.hypot(pState.x - car.x, pState.z - car.z);
-      if (pDist < 5.6 && pDist > 2.65 && speedKmh > 110 && !car.nearMissed) {
+      if (pDist < 6.2 && pDist > 2.65 && speedKmh > 110 && !car.nearMissed) {
         car.nearMissed = true;
         this.eventProgress.closeCalls += 1;
         this.eventProgress.closeCallCombo += 1;
         this.eventProgress.closeCallTimer = 3.5;
-        const bonusCash = 250 * this.eventProgress.closeCallCombo;
+        pState.nitrousTank = Math.min(100, pState.nitrousTank + 14);
+        const bonusCash = 300 * this.eventProgress.closeCallCombo;
         if (callbacks.onCloseCall) {
           callbacks.onCloseCall(bonusCash, this.eventProgress.closeCallCombo);
         }
-        this.addHeat(14);
+        this.addHeat(12);
       } else if (pDist > 12) {
         car.nearMissed = false;
       }
@@ -531,7 +578,7 @@ export class RaceEventsRivalAiEngine {
       }
     }
 
-    // 2. Pedestrians walk along downtown sidewalks
+    // 2. Pedestrians
     for (let i = 0; i < this.pedestrians.length; i++) {
       const ped = this.pedestrians[i];
       ped.phase += dt * ped.speed;
@@ -543,21 +590,38 @@ export class RaceEventsRivalAiEngine {
     for (const cam of SPEED_CAMERAS) {
       const d = Math.hypot(pState.x - cam.x, pState.z - cam.z);
       const now = performance.now();
-      if (d < 22 && speedKmh > 120 && (!this.lastSpeedCamTrigger[cam.id] || now - this.lastSpeedCamTrigger[cam.id] > 8000)) {
+      if (d < 24 && speedKmh > 130 && (!this.lastSpeedCamTrigger[cam.id] || now - this.lastSpeedCamTrigger[cam.id] > 8000)) {
         this.lastSpeedCamTrigger[cam.id] = now;
-        this.addHeat(speedKmh > cam.targetKmh ? 35 : 15);
+        this.addHeat(speedKmh > cam.targetKmh ? 32 : 12);
         if (callbacks.onSpeedCamera) {
           callbacks.onSpeedCamera(cam, Math.round(speedKmh));
         }
       }
     }
 
-    // 4. Racing-Line Rival AI (Pure Pursuit + Speed Profile + ±6% Rubber-Banding)
-    const activeRivalsCount = this.activeEvent ? this.activeEvent.rivalsCount : 2;
+    // 4. Asphalt Rival AI (Racing-Line Pure Pursuit + Knockdown Tumble Recovery)
+    const activeRivalsCount = this.activeEvent ? this.activeEvent.rivalsCount : this.rivals.length;
     for (let i = 0; i < this.rivals.length; i++) {
       const rival = this.rivals[i];
       if (this.activeEvent && i >= activeRivalsCount) continue;
       if (this.eventPhase === 'countdown') continue;
+
+      if (rival.kdTimer > 0) {
+        rival.kdTimer -= dt;
+        rival.heading += rival.kdSpin * dt;
+        rival.x += rival.vx * dt;
+        rival.z += rival.vz * dt;
+        rival.vx *= 0.94;
+        rival.vz *= 0.94;
+        if (rival.kdTimer <= 0) {
+          // Respawn cleanly onto road at half speed
+          const pts = WORLD_ROAD_NETWORK[rival.roadId];
+          this.placeRivalAtIndex(rival, rival.roadId, rival.idx, rival.laneOffset);
+          rival.speedMs = 36;
+          if (pts[rival.idx]) rival.y = pts[rival.idx].y + 0.08;
+        }
+        continue;
+      }
 
       const pts = WORLD_ROAD_NETWORK[rival.roadId];
       const profile = this.speedProfiles[rival.roadId];
@@ -578,29 +642,26 @@ export class RaceEventsRivalAiEngine {
         rival.progressPts += 1;
       }
 
-      // Pure-pursuit heading PID
       const desiredHeading = Math.atan2(dx, -dz);
       let hDiff = desiredHeading - rival.heading;
       while (hDiff > Math.PI) hDiff -= Math.PI * 2;
       while (hDiff < -Math.PI) hDiff += Math.PI * 2;
-      rival.heading += Math.max(-2.6, Math.min(2.6, hDiff * 4.5)) * dt;
+      rival.heading += Math.max(-2.8, Math.min(2.8, hDiff * 4.8)) * dt;
 
-      // Bounded ±6% rubber-banding relative to player
       const playerDistToRival = Math.hypot(pState.x - rival.x, pState.z - rival.z);
       let rubberScale = 1.0;
-      if (this.activeEvent && playerDistToRival > 55) {
-        // Check if rival is ahead or behind using dot with player forward
+      if (this.activeEvent && playerDistToRival > 60) {
         const fwdX = Math.sin(pState.heading);
         const fwdZ = -Math.cos(pState.heading);
         const relDot = (rival.x - pState.x) * fwdX + (rival.z - pState.z) * fwdZ;
-        rubberScale = relDot > 0 ? 0.94 : 1.06;
+        rubberScale = relDot > 0 ? 0.92 : 1.08;
       }
 
       const targetSpeed =
         this.activeEvent?.type === 'drag'
-          ? 84 * rival.skill
-          : Math.min(86, (profile[rival.idx] || 38) * rival.skill * rubberScale * 0.85);
-      const accel = targetSpeed > rival.speedMs ? 13.5 : 18.0;
+          ? 92 * rival.skill
+          : Math.min(96, (profile[rival.idx] || 44) * rival.skill * rubberScale * 0.88);
+      const accel = targetSpeed > rival.speedMs ? 16.5 : 20.0;
       rival.speedMs += Math.sign(targetSpeed - rival.speedMs) * Math.min(Math.abs(targetSpeed - rival.speedMs), accel * dt);
 
       rival.vx = Math.sin(rival.heading) * rival.speedMs;
@@ -610,39 +671,48 @@ export class RaceEventsRivalAiEngine {
       rival.y += (targetPt.y + 0.08 - rival.y) * Math.min(1, dt * 12);
     }
 
-    // 5. Heat & Highway Patrol Chase Logic
-    if (speedKmh > 220 && pState.district === 'expressway') {
-      this.addHeat(dt * 12);
+    // 5. Heat & Patrol Chase
+    if (speedKmh > 250 && pState.district === 'expressway') {
+      this.addHeat(dt * 10);
     }
-    if (playerTelemetry.collisionImpact > 0.35) {
-      this.addHeat(38);
+    if (playerTelemetry.collisionImpact > 0.4) {
+      this.addHeat(28);
     }
 
     if (this.heatLevel >= 2) {
       let anyPatrolClose = false;
       this.patrolCars.forEach((patrol, idx) => {
+        if (patrol.kdTimer > 0) {
+          patrol.kdTimer -= dt;
+          patrol.heading += patrol.kdSpin * dt;
+          patrol.x += patrol.vx * dt;
+          patrol.z += patrol.vz * dt;
+          patrol.vx *= 0.94;
+          patrol.vz *= 0.94;
+          if (patrol.kdTimer <= 0) patrol.active = false;
+          return;
+        }
         if (!patrol.active) {
           patrol.active = true;
-          const spawnAngle = pState.heading + (idx === 0 ? Math.PI : 0.4);
+          const spawnAngle = pState.heading + (idx === 0 ? Math.PI : 0.35);
           patrol.x = pState.x + Math.sin(spawnAngle) * 140;
           patrol.z = pState.z - Math.cos(spawnAngle) * 140;
           patrol.y = pState.y;
-          patrol.speedMs = 28;
+          patrol.speedMs = 34;
         }
         const dx = pState.x - patrol.x;
         const dz = pState.z - patrol.z;
         const dist = Math.hypot(dx, dz);
         if (dist < 130) anyPatrolClose = true;
 
-        // Patrol intercepts player road surface
         const desiredH = Math.atan2(dx, -dz);
         let diff = desiredH - patrol.heading;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        patrol.heading += diff * Math.min(1, dt * 4.2);
+        patrol.heading += diff * Math.min(1, dt * 4.5);
 
-        const maxPatrolSpeed = 48 + this.heatLevel * 6.5;
-        patrol.speedMs += (maxPatrolSpeed - patrol.speedMs) * Math.min(1, dt * 1.8);
+        const maxPatrolSpeed = 56 + this.heatLevel * 7.5;
+        patrol.speedMs += (maxPatrolSpeed - patrol.speedMs) * Math.min(1, dt * 2.0);
         patrol.vx = Math.sin(patrol.heading) * patrol.speedMs;
         patrol.vz = -Math.cos(patrol.heading) * patrol.speedMs;
         patrol.x += patrol.vx * dt;
@@ -654,7 +724,7 @@ export class RaceEventsRivalAiEngine {
       if (!anyPatrolClose) {
         this.isCoolingDown = true;
         this.coolDownTimer += dt;
-        if (this.coolDownTimer >= 20) {
+        if (this.coolDownTimer >= 16) {
           this.resetHeat();
           if (callbacks.onHeatEvaded) callbacks.onHeatEvaded();
         }
@@ -664,7 +734,7 @@ export class RaceEventsRivalAiEngine {
       }
     }
 
-    // 6. Active Event Evaluation (All 6 Event Types)
+    // 6. Active Event Evaluation
     if (this.activeEvent && this.eventPhase !== 'idle' && this.eventPhase !== 'finished') {
       this.stepActiveEvent(dt, playerSim, playerTelemetry, callbacks);
     }
@@ -677,17 +747,15 @@ export class RaceEventsRivalAiEngine {
 
     if (this.eventPhase === 'countdown') {
       this.countdownTimer -= dt;
-      ep.dragSweetSpotHeld = pState.rpm >= 3600 && pState.rpm <= 5600;
-      // Hold car on line during countdown
+      ep.dragSweetSpotHeld = pState.rpm >= 3600 && pState.rpm <= 6000;
       pState.vx *= 0.5;
       pState.vz *= 0.5;
       if (this.countdownTimer <= 0) {
         this.eventPhase = 'running';
-        ep.dragReactionMs = ep.dragSweetSpotHeld ? 165 : 340;
+        ep.dragReactionMs = ep.dragSweetSpotHeld ? 145 : 310;
         if (ep.dragSweetSpotHeld) {
-          // Perfect launch boost!
-          pState.vx += Math.sin(pState.heading) * 14;
-          pState.vz -= Math.cos(pState.heading) * 14;
+          pState.vx += Math.sin(pState.heading) * 18;
+          pState.vz -= Math.cos(pState.heading) * 18;
         }
       }
       return;
@@ -697,11 +765,10 @@ export class RaceEventsRivalAiEngine {
     ep.elapsedMs = Math.round(this.eventTimer * 1000);
     ep.topSpeedPeakKmh = Math.max(ep.topSpeedPeakKmh, Math.round(playerTelemetry.speedKmh));
 
-    // Checkpoint traversal for Circuit, Touge, Drag, Time Attack
     if (this.checkpoints?.length && ep.checkpointIdx < this.checkpoints.length) {
       const ck = this.checkpoints[ep.checkpointIdx];
       const d = Math.hypot(pState.x - ck.x, pState.z - ck.z);
-      if (d < 26) {
+      if (d < 28) {
         ep.checkpointIdx += 1;
         if (ep.checkpointIdx < this.checkpoints.length) {
           const next = this.checkpoints[ep.checkpointIdx];
@@ -713,7 +780,6 @@ export class RaceEventsRivalAiEngine {
       }
     }
 
-    // Mode-specific scoring & win conditions
     if (ev.type === 'touge' && this.rivals[0]) {
       const r = this.rivals[0];
       const fwdX = Math.sin(pState.heading);
@@ -732,13 +798,9 @@ export class RaceEventsRivalAiEngine {
       }
     } else if (ev.type === 'drift') {
       const driftDeg = Math.abs(playerTelemetry.driftAngleDeg || 0);
-      if (driftDeg > 11 && playerTelemetry.speedKmh > 35) {
-        ep.driftChain += driftDeg * (playerTelemetry.speedKmh / 60) * dt * 18;
-        ep.driftMult = Math.min(5, 1 + Math.floor(ep.driftChain / 1200));
-        if (playerTelemetry.collisionImpact > 0.45) {
-          ep.driftChain = 0;
-          ep.driftMult = 1;
-        }
+      if (driftDeg > 10 && playerTelemetry.speedKmh > 35) {
+        ep.driftChain += driftDeg * (playerTelemetry.speedKmh / 55) * dt * 22;
+        ep.driftMult = Math.min(5, 1 + Math.floor(ep.driftChain / 1100));
       } else if (ep.driftChain > 0) {
         ep.driftScore += Math.round(ep.driftChain * ep.driftMult);
         ep.driftChain = 0;
@@ -750,14 +812,13 @@ export class RaceEventsRivalAiEngine {
       }
     } else if (ev.type === 'topspeed') {
       if (this.eventTimer >= (ev.durationSec || 55)) {
-        this.finishEvent(ep.topSpeedPeakKmh >= 240, callbacks);
+        this.finishEvent(ep.topSpeedPeakKmh >= 280, callbacks);
       }
     } else if (ev.type === 'circuit' || ev.type === 'drag') {
-      // Live race position estimation
       let ahead = 0;
       const activeRivals = this.rivals.slice(0, ev.rivalsCount);
       for (const r of activeRivals) {
-        if (r.progressPts > ep.checkpointIdx * 8) ahead++;
+        if (r.kdTimer <= 0 && r.progressPts > ep.checkpointIdx * 8) ahead++;
       }
       ep.position = 1 + ahead;
     }
@@ -773,25 +834,73 @@ export class RaceEventsRivalAiEngine {
       timeMs: this.eventProgress.elapsedMs,
       topSpeedKmh: this.eventProgress.topSpeedPeakKmh,
       driftScore: this.eventProgress.driftScore,
+      knockdowns: this.eventProgress.knockdowns,
       dragReactionMs: this.eventProgress.dragReactionMs,
-      rewardCash: won ? ev.rewardCash : Math.round(ev.rewardCash * 0.3),
-      rewardRep: won ? ev.rewardRep : Math.round(ev.rewardRep * 0.25)
+      rewardCash: won ? ev.rewardCash : Math.round(ev.rewardCash * 0.35),
+      rewardRep: won ? ev.rewardRep : Math.round(ev.rewardRep * 0.3)
     };
     if (callbacks.onEventFinish) {
       callbacks.onEventFinish(this.eventProgress.resultBanner, ev);
     }
   }
 
-  getCollisionObstacles() {
+  getCollisionObstacles(playerSim, callbacks = {}) {
     const out = [];
     for (const c of this.traffic) {
-      out.push({ x: c.x, z: c.z, vx: c.vx, vz: c.vz });
+      if (c.kdTimer > 0) continue;
+      out.push({
+        x: c.x,
+        z: c.z,
+        vx: c.vx,
+        vz: c.vz,
+        canKnockdown: true,
+        onHit: (ix, iz, forceKd) => {
+          if (forceKd) {
+            c.kdTimer = 1.6;
+            c.kdSpin = 11.0;
+            c.vx = ix * 1.4;
+            c.vz = iz * 1.4;
+            playerSim.state.nitrousTank = Math.min(100, playerSim.state.nitrousTank + 35);
+            if (callbacks.onKnockdown) {
+              callbacks.onKnockdown('💥 TRAFFIC TAKEDOWN!', 450, 60);
+            }
+          }
+        }
+      });
     }
     for (const r of this.rivals) {
-      out.push({ x: r.x, z: r.z, vx: r.vx, vz: r.vz });
+      if (r.kdTimer > 0) continue;
+      out.push({
+        x: r.x,
+        z: r.z,
+        vx: r.vx,
+        vz: r.vz,
+        canKnockdown: true,
+        onHit: (ix, iz, forceKd) => {
+          if (forceKd) {
+            r.vx = ix * 1.5;
+            r.vz = iz * 1.5;
+            this.triggerKnockdown(r, `💥 KNOCKDOWN: ${r.name}!`, playerSim, callbacks);
+          }
+        }
+      });
     }
     for (const p of this.patrolCars) {
-      if (p.active) out.push({ x: p.x, z: p.z, vx: p.vx, vz: p.vz });
+      if (!p.active || p.kdTimer > 0) continue;
+      out.push({
+        x: p.x,
+        z: p.z,
+        vx: p.vx,
+        vz: p.vz,
+        canKnockdown: true,
+        onHit: (ix, iz, forceKd) => {
+          if (forceKd) {
+            p.vx = ix * 1.5;
+            p.vz = iz * 1.5;
+            this.triggerKnockdown(p, '🚓 PATROL KNOCKDOWN!', playerSim, callbacks);
+          }
+        }
+      });
     }
     return out;
   }

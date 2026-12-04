@@ -257,6 +257,92 @@ export class EngineProceduralAudioEngine {
     src.stop(now + 0.36);
   }
 
+  triggerNitroIgnition(mode = 'yellow') {
+    if (!this.ensureInit() || this.muted) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    if (mode === 'shockwave') {
+      // Sub-bass Shockwave boom + upward plasma sweep
+      const sub = ctx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(140, now);
+      sub.frequency.exponentialRampToValueAtTime(34, now + 0.42);
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(0.32 * this.mix.turboExhaust, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      sub.connect(sg);
+      sg.connect(this.dryBus);
+      sub.start(now);
+      sub.stop(now + 0.46);
+
+      const sweep = ctx.createOscillator();
+      sweep.type = 'sawtooth';
+      sweep.frequency.setValueAtTime(220, now);
+      sweep.frequency.exponentialRampToValueAtTime(1180, now + 0.28);
+      const wg = ctx.createGain();
+      wg.gain.setValueAtTime(0.14 * this.mix.turboExhaust, now);
+      wg.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      sweep.connect(wg);
+      wg.connect(this.wetBus);
+      wg.connect(this.dryBus);
+      sweep.start(now);
+      sweep.stop(now + 0.34);
+    } else if (mode === 'blue') {
+      // Perfect Nitro crystal harmonic chime
+      for (const f of [587.33, 880, 1174.66]) {
+        this.synthNote(f, 'triangle', now, 0.16, 0.08 * this.mix.turboExhaust, 4200);
+      }
+    } else {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(mode === 'red' ? 320 : 240, now);
+      osc.frequency.exponentialRampToValueAtTime(mode === 'red' ? 760 : 520, now + 0.14);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.11 * this.mix.turboExhaust, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(g);
+      g.connect(this.dryBus);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    }
+  }
+
+  triggerNitroBottlePickup(isBlue = false) {
+    if (!this.ensureInit() || this.muted) return;
+    const now = this.ctx.currentTime;
+    const notes = isBlue ? [659.25, 987.77, 1318.51] : [523.25, 783.99];
+    notes.forEach((f, idx) => {
+      this.synthNote(f, 'sine', now + idx * 0.04, 0.14, 0.11, 5000);
+    });
+  }
+
+  triggerKnockdownCrunch() {
+    if (!this.ensureInit() || this.muted) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const flt = ctx.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(1400, now);
+    flt.frequency.exponentialRampToValueAtTime(180, now + 0.34);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.35, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(this.dryBus);
+    src.start(now);
+    src.stop(now + 0.38);
+    this.synthKick(now, 0.28);
+  }
+
+  trigger360Whoosh() {
+    if (!this.ensureInit() || this.muted) return;
+    this.triggerTrafficPassbyDoppler(68);
+  }
+
   triggerHorn() {
     if (!this.ensureInit() || this.muted) return;
     const ctx = this.ctx;

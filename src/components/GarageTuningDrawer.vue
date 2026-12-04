@@ -17,7 +17,10 @@
           @click="$emit('select-car', c.id)"
         >
           <div class="row-between">
-            <strong>{{ c.name }}</strong>
+            <strong>
+              <span class="mono" style="color: var(--neon-amber); margin-right: 4px">[{{ c.carClass }} · {{ c.rank }}]</span>
+              {{ c.name }}
+            </strong>
             <span class="mono badge-dt">{{ c.drivetrain }} · {{ c.engineType }}</span>
           </div>
           <div class="car-tag">{{ c.tagline }}</div>
