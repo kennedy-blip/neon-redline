@@ -1,0 +1,122 @@
+name: Build and Bundle NEON-REDLINE Android APK
+
+on:
+  push:
+    branches: [ main, 'arena/**' ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release Tag'
+        required: false
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Dependencies & Build Web Bundle
+        run: |
+          npm ci
+          npm run build
+
+      - name: Generate Capacitor 6 Android Project & Wire Native Plugins
+        run: |
+          mkdir -p /tmp/redline-plugins
+          cp -r android/app/src/main/java/com/neonredline/app/plugins/*.java /tmp/redline-plugins/
+          rm -rf android
+          npx cap add android
+          mkdir -p android/app/src/main/java/com/neonredline/app/plugins
+          cp /tmp/redline-plugins/*.java android/app/src/main/java/com/neonredline/app/plugins/
+
+          python3 -c '
+          from pathlib import Path
+          ma = Path("android/app/src/main/java/com/neonredline/app/MainActivity.java")
+          src = ma.read_text()
+          if "RacingGyroWheelPlugin" not in src:
+              src = src.replace(
+                  "import com.getcapacitor.BridgeActivity;",
+                  "import android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;\nimport com.neonredline.app.plugins.RacingGyroWheelPlugin;\nimport com.neonredline.app.plugins.EngineHapticPlugin;"
+              )
+              src = src.replace(
+                  "public class MainActivity extends BridgeActivity {}",
+                  "public class MainActivity extends BridgeActivity {\n  @Override\n  public void onCreate(Bundle savedInstanceState) {\n    registerPlugin(RacingGyroWheelPlugin.class);\n    registerPlugin(EngineHapticPlugin.class);\n    super.onCreate(savedInstanceState);\n  }\n}"
+              )
+              ma.write_text(src)
+
+          mf = Path("android/app/src/main/AndroidManifest.xml")
+          msrc = mf.read_text()
+          if "android.permission.VIBRATE" not in msrc:
+              msrc = msrc.replace(
+                  "<uses-permission android:name=\"android.permission.INTERNET\" />",
+                  "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"android.permission.VIBRATE\" />\n    <uses-feature android:name=\"android.hardware.sensor.gyroscope\" android:required=\"false\" />"
+              )
+              mf.write_text(msrc)
+          '
+
+          npx cap sync android
+
+      - name: Assemble Debug APK with Gradle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cd ..
+          mkdir -p release-assets public/downloads
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-assets/neon-redline-v1.0.0-release.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk public/downloads/neon-redline-v1.0.0-release.apk
+          sha256sum release-assets/neon-redline-v1.0.0-release.apk > release-assets/neon-redline-v1.0.0-release.apk.sha256
+          cat release-assets/neon-redline-v1.0.0-release.apk.sha256
+
+      - name: Determine Release Tag
+        id: rel
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          elif [[ -n "${{ github.event.inputs.release_tag }}" ]]; then
+            echo "tag=${{ github.event.inputs.release_tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v1.0.0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release & Attach APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.rel.outputs.tag }}
+          name: "NEON-REDLINE ${{ steps.rel.outputs.tag }} (Android APK)"
+          body: |
+            Automated Capacitor 6 + Java 17 Android APK build for **NEON-REDLINE: Midnight Street Racing Open World**.
+            - Package ID: `com.neonredline.app`
+            - Native Plugins: `RacingGyroWheelPlugin` (200 Hz tilt-to-steer) & `EngineHapticPlugin`
+          files: |
+            release-assets/neon-redline-v1.0.0-release.apk
+            release-assets/neon-redline-v1.0.0-release.apk.sha256
+          prerelease: false
+          make_latest: true
+
+      - name: Upload APK Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: neon-redline-v1.0.0-release.apk
+          path: release-assets/neon-redline-v1.0.0-release.apk
